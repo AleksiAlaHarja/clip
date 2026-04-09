@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clip Board</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f9; max-width: 500px; margin: 0 auto; padding: 20px; padding-bottom: 100px; }
+        
+        .header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 20px; 
+            gap: 15px;
+            height: 50px;
+            font-size: 1.1rem;
+        }
+
+        .qr-container { cursor: pointer; z-index: 100; display: flex; align-items: center; }
+        #qrcode img { height: 40px !important; width: auto !important; display: block; transition: transform 0.3s; }
+
+        #qrcode.large { 
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2100;
+            cursor: pointer;
+        }
+        #qrcode.large img { 
+            width: 90vmin !important; 
+            height: 90vmin !important;
+            max-width: none;
+            border: 15px solid white;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .id-badge { 
+            flex: 0 1 auto;
+            text-align: center;
+            background: #007bff; 
+            color: white; 
+            padding: 8px 20px; 
+            border-radius: 20px; 
+            font-weight: bold; 
+            font-family: monospace; 
+            cursor: pointer; 
+            white-space: nowrap;
+        }
+
+        .input-area { display: flex; gap: 5px; flex-shrink: 0; }
+        #joinInput { width: 70px; padding: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        #goBtn { padding: 8px 12px; background: #28a745; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+        
+        .clip { 
+            background: white; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin-bottom: 10px; 
+            position: relative; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+            cursor: pointer; 
+            transition: background 0.2s ease, transform 0.1s ease; 
+            overflow: hidden; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+        .empty-state { background: transparent !important; border: 2px dashed #ddd; box-shadow: none !important; cursor: default; color: #aaa; }
+        .clip:active { transform: scale(0.98); }
+        .clip img { max-width: 100%; border-radius: 4px; display: block; }
+        
+        .file-card {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 5px 0;
+            width: 100%;
+        }
+        .file-icon { width: 40px; height: 40px; flex-shrink: 0; color: #333; }
+        .file-info { display: flex; justify-content: space-between; align-items: center; flex-grow: 1; overflow: hidden; }
+        .file-name { font-size: 1.1rem; font-weight: 500; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 10px; }
+        .file-size { font-size: 1rem; color: #888; flex-shrink: 0; }
+
+        .delete-btn { position: absolute; top: 5px; right: 5px; border: none; background: rgba(255,255,255,0.8); color: red; cursor: pointer; font-size: 1.2rem; z-index: 5; border-radius: 50%; width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; }
+        
+        #toast-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; pointer-events: none; width: 90%; max-width: 300px; }
+        .toast { padding: 12px 20px; border-radius: 25px; color: #333; font-weight: bold; text-align: center; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: toast-in-out 2s forwards; }
+        .toast.yellow { background: #fdd835; }
+        .toast.green { background: #4caf50; color: white; }
+        @keyframes toast-in-out { 0% { opacity: 0; transform: translateY(-20px); } 10% { opacity: 1; transform: translateY(0); } 90% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-20px); } }
+        
+        .bottom-actions { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 450px; display: flex; gap: 10px; z-index: 10; }
+        .action-btn { flex: 1; height: 50px; background: #fff; border: 2px dashed #007bff; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #007bff; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.1); cursor: pointer; font-size: 0.9rem; text-align: center; }
+        .action-btn.solid { border-style: solid; background: #007bff; color: #fff; }
+
+        /* Admin UI */
+        .admin-trigger { position: fixed; top: 20px; right: 20px; cursor: pointer; z-index: 1001; opacity: 0.4; transition: opacity 0.3s; }
+        .admin-trigger:hover { opacity: 1; }
+        .admin-trigger svg { width: 24px; height: 24px; fill: #888; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 2000; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; width: 280px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-content h3 { margin-top: 0; font-size: 1.1rem; }
+        .modal-content input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .modal-btns { display: flex; gap: 10px; margin-top: 10px; }
+        .modal-btns button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-cancel { background: #eee; }
+        .btn-confirm { background: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+    <div id="toast-container"></div>
+    
+    <div class="admin-trigger" onclick="toggleAdminModal(true)">
+        <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+    </div>
+
+    <div class="header">
+        <div class="qr-container" onclick="toggleQR()">
+            <div id="qrcode"></div>
+        </div>
+        <div id="displayId" class="id-badge">ID: ....</div>
+        <div class="input-area">
+            <input type="text" id="joinInput" placeholder="ID">
+            <button id="goBtn">Go</button>
+        </div>
+    </div>
+
+    <div class="bottom-actions">
+        <div class="action-btn" onclick="handleMobilePaste()">Tap here to Paste</div>
+        <div class="action-btn solid" onclick="document.getElementById('fileInput').click()">Upload</div>
+    </div>
+    
+    <input type="file" id="fileInput" style="display:none" onchange="handleFileSelected(this)">
+
+    <div id="adminModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>System Reset</h3>
+            <input type="text" id="adminUser" placeholder="Username">
+            <input type="password" id="adminPwd" placeholder="Password">
+            <div class="modal-btns">
+                <button class="btn-cancel" onclick="toggleAdminModal(false)">Cancel</button>
+                <button class="btn-confirm" onclick="executeReset()">Reset System</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="history"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script type="module" src="app.js"></script>
+    <script>
+        async function handleMobilePaste() {
+            try {
+                const items = await navigator.clipboard.read();
+                for (const item of items) {
+                    const imageType = item.types.find(type => type.startsWith('image/'));
+                    if (imageType) {
+                        const blob = await item.getType(imageType);
+                        const file = new File([blob], "pasted_image.png", { type: imageType });
+                        window.dispatchEvent(new CustomEvent('manualPasteFile', { detail: file }));
+                        return;
+                    }
+                    if (item.types.includes('text/plain')) {
+                        const blob = await item.getType('text/plain');
+                        const text = await blob.text();
+                        if (text) window.dispatchEvent(new CustomEvent('manualPaste', { detail: text }));
+                        return;
+                    }
+                }
+            } catch (err) { }
+        }
+
+        function handleFileSelected(input) {
+            if (input.files && input.files[0]) {
+                window.dispatchEvent(new CustomEvent('manualPasteFile', { detail: input.files[0] }));
+                input.value = '';
+            }
+        }
+
+        function toggleAdminModal(show) {
+            document.getElementById('adminModal').style.display = show ? 'flex' : 'none';
+        }
+
+        function executeReset() {
+            const u = document.getElementById('adminUser').value;
+            const p = document.getElementById('adminPwd').value;
+            if (u && p) {
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = 'reset.php';
+                const userIn = document.createElement('input');
+                userIn.type = 'hidden'; userIn.name = 'user'; userIn.value = u;
+                form.appendChild(userIn);
+                const pwdIn = document.createElement('input');
+                pwdIn.type = 'hidden'; pwdIn.name = 'pwd'; pwdIn.value = p;
+                form.appendChild(pwdIn);
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+    </script>
+</body>
+</html>
